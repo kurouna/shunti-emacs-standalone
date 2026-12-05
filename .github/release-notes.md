@@ -31,8 +31,8 @@ Built by GitHub Actions. / GitHub Actions でビルドしています。
 
 ### Licenses / ライセンス
 
-The engine, `desktop/core` and the model are MIT (Copyright (c) 2026 shuntilettuce). The dictionary is MIT for the publisher's own part, and BSD 3-Clause, the IPAdic license and public domain for the parts from Mozc. Their license texts are in `LICENSES\`; keep them with the files when you pass them on. This project is not affiliated with the author of shunti IME or with Google.
+The engine, `desktop/core` and the model are MIT (Copyright (c) 2026 shuntilettuce). The dictionary is MIT for the publisher's own part, and BSD 3-Clause, the IPAdic license and public domain for the parts from Mozc. The helper's S-expression code is derived from Mozc (BSD 3-Clause). Their license texts are in `LICENSES\`; keep them with the files when you pass them on. This project is not affiliated with the author of shunti IME or with Google.
 
-エンジン・`desktop/core`・モデルは MIT、辞書は独自の部分が MIT、Mozc 由来の部分が BSD 3-Clause・IPAdic ライセンス・パブリックドメインです。ライセンス文は `LICENSES\` にあるので、人に渡すときは一緒に渡してください。このプロジェクトは shunti IME の作者・Google とは関係のない、個人によるものです。
+エンジン・`desktop/core`・モデルは MIT、辞書は独自の部分が MIT、Mozc 由来の部分が BSD 3-Clause・IPAdic ライセンス・パブリックドメインです。helper の S 式の処理は Mozc を元にしています（BSD 3-Clause）。ライセンス文は `LICENSES\` にあるので、人に渡すときは一緒に渡してください。このプロジェクトは shunti IME の作者・Google とは関係のない、個人によるものです。
 
 SHA-256 (`{ZIP_NAME}`): `{ZIP_SHA256}`

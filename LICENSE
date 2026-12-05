@@ -20,5 +20,5 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-src/sexp.cc is ported from Mozc (Copyright 2010-2021, Google Inc.) and keeps
-its BSD-3-Clause notice in the file.
+src/sexp.cc and src/sexp.h are derived from Mozc (Copyright 2010-2021, Google Inc.,
+BSD-3-Clause); its copyright notice is in LICENSE.mozc.

@@ -156,7 +156,7 @@ Change the commit, release name and every file's SHA-256 and size in `upstream.j
 
 ## License
 
-This software is released under the [MIT License](./LICENSE). `src/sexp.cc` is ported from Mozc and keeps its BSD 3-Clause notice.
+This software is released under the [MIT License](./LICENSE). `src/sexp.cc` and `src/sexp.h` are derived from Mozc; the Mozc copyright notice is in [LICENSE.mozc](./LICENSE.mozc).
 
 The repository does not contain the engine, dictionary or model. Both the release zip and your own
 build contain the following. The license texts are in `LICENSES\`, which `build.ps1` also writes into
@@ -167,7 +167,7 @@ build contain the following. The license texts are in `LICENSES\`, which `build.
 | shuntelligence Open engine, shunti IME `desktop/core` | MIT (Copyright (c) 2026 shuntilettuce) |
 | Conversion model (`shuntelligence-open-*.bin`) | MIT (Copyright (c) 2026 shuntilettuce) |
 | Clean dictionary (`kkc_lex_clean.bin`, `kkc_variants_clean.tsv`) | MIT for the publisher's own part; the parts from Mozc are BSD 3-Clause, the IPAdic license and public domain (`LICENSES\shuntelligence-open-v1.txt`) |
-| `src/sexp.cc` (ported from Mozc) | BSD 3-Clause |
+| `src/sexp.cc`, `src/sexp.h` (derived from Mozc) | BSD 3-Clause (`LICENSES\mozc.txt`) |
 | MSVC runtime (statically linked) | Redistributable under the Visual Studio license |
 
 ## Acknowledgements

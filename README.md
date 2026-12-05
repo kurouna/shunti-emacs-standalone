@@ -157,8 +157,8 @@ py -I tests\test_protocol.py
 
 ## License / ライセンス
 
-This software is released under the [MIT License](./LICENSE). `src/sexp.cc` is ported from Mozc and keeps its BSD 3-Clause notice.  
-本ソフトウェアは [MIT License](./LICENSE) のもとで公開されています。`src/sexp.cc` は Mozc から移植したもので、BSD 3-Clause の著作権表示をそのまま残しています。
+This software is released under the [MIT License](./LICENSE). `src/sexp.cc` and `src/sexp.h` are derived from Mozc; the Mozc copyright notice is in [LICENSE.mozc](./LICENSE.mozc).  
+本ソフトウェアは [MIT License](./LICENSE) のもとで公開されています。`src/sexp.cc` と `src/sexp.h` は Mozc を元にしており、Mozc の著作権表示は [LICENSE.mozc](./LICENSE.mozc) にあります。
 
 リポジトリ自体には変換エンジン・辞書・モデルは含まれません。リリースの zip にも、自分で
 ビルドしたものにも、次のものが含まれます。ライセンス文は `LICENSES\` にあり、`build.ps1` も
@@ -169,7 +169,7 @@ This software is released under the [MIT License](./LICENSE). `src/sexp.cc` is p
 | shuntelligence Open のエンジン・shunti IME の `desktop/core` | MIT（Copyright (c) 2026 shuntilettuce） |
 | 変換モデル（`shuntelligence-open-*.bin`） | MIT（Copyright (c) 2026 shuntilettuce） |
 | クリーン辞書（`kkc_lex_clean.bin`・`kkc_variants_clean.tsv`） | 独自の部分は MIT。Mozc 由来の部分は BSD 3-Clause・IPAdic ライセンス・パブリックドメイン（`LICENSES\shuntelligence-open-v1.txt`） |
-| `src/sexp.cc`（Mozc から移植） | BSD 3-Clause |
+| `src/sexp.cc`・`src/sexp.h`（Mozc を元にしたもの） | BSD 3-Clause（`LICENSES\mozc.txt`） |
 | MSVC ランタイム（静的リンク） | Visual Studio のライセンスで再配布が認められているもの |
 
 ## Acknowledgements / 謝辞

@@ -120,6 +120,7 @@ Copy-Item -Force (Join-Path $assets $modelFile) $OutDir
 $lic = Join-Path $OutDir 'LICENSES'
 New-Item -ItemType Directory -Force $lic | Out-Null
 Copy-Item -Force (Join-Path $PSScriptRoot 'LICENSE') (Join-Path $lic 'shunti-emacs-standalone.txt')
+Copy-Item -Force (Join-Path $PSScriptRoot 'LICENSE.mozc') (Join-Path $lic 'mozc.txt')
 Copy-Item -Force (Join-Path $assets 'LICENSE.txt') (Join-Path $lic 'shuntelligence-open-v1.txt')
 Copy-Item -Force (Join-Path $engine 'LICENSE') (Join-Path $lic 'shuntelligence-engine.txt')
 Copy-Item -Force (Join-Path $up 'desktop/windows/LICENSE.txt') (Join-Path $lic 'shunti-ime-windows.txt')
