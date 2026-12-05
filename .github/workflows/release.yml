@@ -1,0 +1,88 @@
+# Build shunti_emacs_helper.exe on Windows, test it and publish a release.
+#
+# - Pushing a tag that starts with "v" (e.g. v0.1.0) builds the zip and creates a GitHub release for
+#   that tag.
+# - Pushes to main, pull requests and a manual run (Actions > release > Run workflow) only build, test
+#   and keep the zip as a workflow artifact, without making a release.
+
+name: release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # The downloads (about 75 MB) are pinned by upstream.json, so they keep while it does not change.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ${{ runner.temp }}\shunti-build\upstream
+            ${{ runner.temp }}\shunti-build\assets
+          key: shunti-downloads-${{ hashFiles('upstream.json') }}
+
+      - name: Build
+        run: .\build.ps1 -WorkDir (Join-Path $env:RUNNER_TEMP 'shunti-build') -OutDir dist
+
+      - name: Test
+        env:
+          PYTHONUTF8: '1'
+        run: python -I tests\test_protocol.py dist\shunti_emacs_helper.exe
+
+      - name: Package
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'dev-' + $env:GITHUB_SHA.Substring(0, 7) }
+          $name = "shunti-emacs-standalone-$version-win-x64"
+          $stage = Join-Path $env:RUNNER_TEMP $name
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item -Recurse dist\* $stage
+          Copy-Item README.md, README.en.md $stage
+          $zip = Join-Path $env:RUNNER_TEMP "$name.zip"
+          Compress-Archive -Path $stage -DestinationPath $zip
+          $sha = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
+          "ZIP=$zip" >> $env:GITHUB_ENV
+          "ZIP_NAME=$name.zip" >> $env:GITHUB_ENV
+          "ZIP_SHA256=$sha" >> $env:GITHUB_ENV
+          "VERSION=$version" >> $env:GITHUB_ENV
+          Write-Host "$name.zip $sha"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ZIP_NAME }}
+          path: ${{ env.ZIP }}
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $pins = Get-Content -Raw -Encoding utf8 upstream.json | ConvertFrom-Json
+          $notes = (Get-Content -Raw -Encoding UTF8 .github\release-notes.md).
+            Replace('{VERSION}', $env:VERSION).
+            Replace('{ZIP_NAME}', $env:ZIP_NAME).
+            Replace('{ZIP_SHA256}', $env:ZIP_SHA256).
+            Replace('{UPSTREAM}', $pins.upstream).
+            Replace('{UPSTREAM_COMMIT}', $pins.commit).
+            Replace('{UPSTREAM_SHORT}', $pins.commit.Substring(0, 7)).
+            Replace('{RELEASE}', $pins.release)
+          $notesFile = Join-Path $env:RUNNER_TEMP 'notes.md'
+          [IO.File]::WriteAllText($notesFile, $notes, (New-Object Text.UTF8Encoding $false))
+          gh release create $env:GITHUB_REF_NAME $env:ZIP --title $env:GITHUB_REF_NAME --notes-file $notesFile

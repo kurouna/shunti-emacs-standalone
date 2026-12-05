@@ -1,0 +1,25 @@
+--- a/desktop/core/composer.cpp
++++ b/desktop/core/composer.cpp
+@@ -2203,7 +2203,10 @@
+             int st = int(v.text.size());
+             v.text += segs_[i].surface;
+             int len = int(segs_[i].surface.size());
+-            if (len) v.spans.push_back({st, len, i == focus_ ? SpanKind::Focused : SpanKind::Converted});
++            if (len) {
++                v.spans.push_back({st, len, i == focus_ ? SpanKind::Focused : SpanKind::Converted});
++                v.span_keys.push_back(segs_[i].reading);
++            }
+             if (i == focus_) { v.anchor = st; v.caret = st + len; }
+         }
+         if (cand_open_) {
+--- a/desktop/core/composer.h
++++ b/desktop/core/composer.h
+@@ -68,6 +68,8 @@
+     int tree_rs = -1, tree_re = -1;
+     int cand_short = 0;
+     std::vector<float> cand_scores;   // 候補ごとの木の強さ (-1 = 分からない)
++    // shunti-emacs-standalone: 変換中の文節ごとの読み (spans と同じ並び)
++    std::vector<u16> span_keys;
+     int cand_fork = -1;               // 別の区切りの候補の番号 (-1 = 無し)           // 候補の木: 選ぶ位置が cand_short 未満のあいだは先頭の cand_short 個だけ出す (0 = 全部)
+ };
+ 
