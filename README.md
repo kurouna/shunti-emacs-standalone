@@ -127,6 +127,30 @@ $p = Join-Path $env:TEMP "shunti-check"; "(0 CreateSession)`n(1 SendKey 1 107)`n
 py -I tests\test_protocol.py
 ```
 
+`mozc.el` から使えるかは、手を入れていない `mozc.el` を Emacs のバッチモードで動かすテストで確かめます
+（Emacs が要ります）。挨拶・変換・確定・取り消し・`mozc-mode` の入れ直しを、候補の表示の 2 つの型
+（overlay と echo-area）で試します。
+
+```powershell
+.\tests\run-mozc-el-compat.ps1 -Helper dist\shunti_emacs_helper.exe
+```
+
+`mozc.el` は、mozc-emacs-standalone がビルドする Mozc と同じ版の公式のものを取得し、SHA-256 を確かめて
+使います（`-MozcEl` で別のものを渡せます）。helper は一時ディレクトリの profile で動き、テストは既定の
+profile（`%APPDATA%\shunti-emacs-standalone`）に触れていないことも確かめます。
+
+## mozc.el との互換性
+
+この helper は、Emacs の素の `mozc.el` から使えることを最優先にしています。helper に機能を足すときは
+次を守ります。
+
+- 既存のコマンド（`CreateSession`・`DeleteSession`・`SendKey`、既にある `SendCommand`）の受け付け方・
+  返事・出力の項目を変えない。挨拶と出力は項目を足すだけで、削ったり意味を変えたりしない
+- 新しい機能は、フロントエンドが自分から送ったときだけ動く（`mozc.el` は `SendCommand` を送らない）
+- 挨拶は 1 行の正しい S 式のままにする（`mozc.el` は挨拶を `read` で読み、`mozc-emacs-helper`・
+  `version`・`config` だけを使う）
+- 上の互換テストが通らない版は出さない
+
 ## Mozc 版との違い・制限事項
 
 - **`mozc-user-dict.el` と `mozc-config.el` は使えません**：どちらも Mozc のファイルを読み書きする
@@ -148,7 +172,7 @@ py -I tests\test_protocol.py
 | `patches/` | `desktop/core` へのパッチ（変換中の文節ごとの読みを表示に足す） |
 | `src/main.cc` | helper 本体（S 式のやりとり・セッション・Mozc の返答の形への置き換え） |
 | `src/sexp.cc` | S 式の字句解析と文字列のクォート（Mozc から移植） |
-| `tests/` | プロトコルのテスト |
+| `tests/` | プロトコルのテスト・mozc.el 互換テスト |
 
 ## 上流を新しい版に更新する
 

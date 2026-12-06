@@ -127,6 +127,30 @@ The protocol tests (Python 3):
 py -I tests\test_protocol.py
 ```
 
+Whether `mozc.el` can use the helper is checked by running an unmodified `mozc.el` in Emacs' batch mode
+(needs Emacs). It tries the greeting, conversion, commit, cancel and turning `mozc-mode` off and on, with
+both candidate styles (overlay and echo-area).
+
+```powershell
+.\tests\run-mozc-el-compat.ps1 -Helper dist\shunti_emacs_helper.exe
+```
+
+It downloads Mozc's own `mozc.el` at the commit mozc-emacs-standalone builds and checks its SHA-256
+(`-MozcEl` takes another copy). The helper runs on a temporary profile, and the test also checks that the
+default profile (`%APPDATA%\shunti-emacs-standalone`) is untouched.
+
+## Compatibility with mozc.el
+
+Working from Emacs' stock `mozc.el` comes first. Anything added to the helper keeps to these rules:
+
+- Existing commands (`CreateSession`, `DeleteSession`, `SendKey` and the `SendCommand`s already there)
+  keep how they are accepted, their replies and their output fields. The greeting and the output only
+  gain fields; nothing is removed or changes meaning
+- New features act only when a front end sends them (`mozc.el` never sends `SendCommand`)
+- The greeting stays one well-formed S-expression on one line (`mozc.el` `read`s it and uses only
+  `mozc-emacs-helper`, `version` and `config`)
+- No release ships without passing the compatibility test above
+
 ## Differences from the Mozc build, and limits
 
 - **`mozc-user-dict.el` and `mozc-config.el` do not work**: both read and write Mozc's files
@@ -147,7 +171,7 @@ py -I tests\test_protocol.py
 | `patches/` | Patches to `desktop/core` (adds each segment's reading to what is shown while converting) |
 | `src/main.cc` | The helper (S-expression protocol, sessions, Mozc reply shape) |
 | `src/sexp.cc` | S-expression tokenizer and string quoting (ported from Mozc) |
-| `tests/` | Protocol tests |
+| `tests/` | Protocol tests, mozc.el compatibility test |
 
 ## Updating upstream
 

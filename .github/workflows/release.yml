@@ -47,6 +47,13 @@ jobs:
           PYTHONUTF8: '1'
         run: python -I tests\test_protocol.py dist\shunti_emacs_helper.exe
 
+      # Stock mozc.el must keep working with the helper (README: Compatibility with mozc.el).
+      - name: Install Emacs
+        run: choco install emacs --no-progress -y
+
+      - name: mozc.el compatibility test
+        run: .\tests\run-mozc-el-compat.ps1 -Helper dist\shunti_emacs_helper.exe -WorkDir (Join-Path $env:RUNNER_TEMP 'mozc-el-compat')
+
       - name: Package
         run: |
           $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'dev-' + $env:GITHUB_SHA.Substring(0, 7) }
