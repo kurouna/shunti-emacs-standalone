@@ -1,15 +1,15 @@
 {
   "upstream": "shuntilettuce/Japanese-IME-for-HarmonyOS-next",
-  "commit": "0f58258048eb52cc678bf22d259597271e310125",
+  "commit": "f5259b1e25d3a8a8176b9da9ece29a1c5ac36f25",
   "files": {
     "LICENSE": "daf7efcaa5d85ed3e9f8b2d8ad913591a17a8b171dfb1e67b195d9c3e6be875f",
     "desktop/windows/LICENSE.txt": "c910940048ef53f2d52874ff0e084d1bb455be7ed9d6143b1d8f5aa913012431"
   },
   "core": {
-    "composer.cpp": "fb996aa36d259f9551a981e813da98311a7aced070bd6e3bd7adcf6765a691fe",
-    "composer.h": "f45697688eabbf0fe6897f386f2be02cdb94fec9dad61e9a53a62ba3542a228b",
-    "converter.cpp": "8f5ee8ad5b108eb865a07e3123493864e7a14eb8b35d6384dd121e3c54805513",
-    "converter.h": "c80b67893ed175e5a339739c94fa9cdc64d31418f8e494189ac752468629ddc1",
+    "composer.cpp": "7379e559af4531d4f61621b278ef3fedea69df77e9c33e321f73ce8be8877baf",
+    "composer.h": "15e7bf63332b4a1bbb0bc3cc46c6441bf46b0517f8753028adea11bba6fa1a24",
+    "converter.cpp": "fb726209508c2950a26c7b99d64447fc806fe41a69e5dd9ac5a10030c46d3acc",
+    "converter.h": "114926a2bb2fc8484b4bf9292a44539e9432b7df74926fef4aa51f662f665ed1",
     "datetime.cpp": "0d3791f05a871f87ab4135e315f39d60e81e5d81ac6d9e645f76b466c50eda25",
     "datetime.h": "4d9cc2b1b00f6aad3b2e7886afcac920eb8cb60d6936c5b85666fcceb41ce6d9",
     "flow.cpp": "5e4649d35c4791731ac19ca0bb42f7e14b8e7b5903d936ad9e7c87a614ce7cd7",
@@ -20,11 +20,13 @@
     "pos_classes.h": "d526e096612e4bea687792a27d061a817fc9a23be4873ea63659af65e10431e4",
     "release_info.cpp": "d4d8f6e78c459cc4534dfee811fe4bf69b86a58120909ecefd56adee1e977600",
     "release_info.h": "364cfca31b5e97f1ad81b1251e41e6d43f7c7bb9547728dbd6ac9b62b012ca9b",
+    "rephrase.cpp": "e06296c1e98215ef475682879485dea6a3df765cdbf146d33d7a4fe84055eae6",
+    "rephrase.h": "0be1cce4a2dd9806d336a40c3140f963669d3abf2698bfe3cf424f383b1f275e",
     "romaji.cpp": "727e983599749ef54ecfa44b14fe71e2596dab5b81cbdd063528b703db7818df",
     "romaji.h": "13ad87624852314acaa098c5ca1d668e39feb7ecd0b7d5b19407c9e5bcc01a0a",
-    "settings.cpp": "428ed119930c48904d13b1f134ca18d673295ea3dc4ecf452510c26755d13cbf",
-    "settings.h": "d4bc75c75f941568e9bcd87b164717843614539f730ffd79b5f8dde407d00c11",
-    "store.cpp": "8389aec5391c164e902c4d38f9402f9565d4eac166bc81d5bf39088ac2b3b601",
+    "settings.cpp": "43d0cfb9bef4a1a5c8c4b3ebe6d869390538816852810c0393470f3d8bfc2bff",
+    "settings.h": "41c16da3f445aaf3e7f8538bee89c878d604c4d6c75cde17593dc0cf1880cdc9",
+    "store.cpp": "aa6bdf32879be48af07d3b232e9efc2467a38617c94d4ba9353e860147e85036",
     "store.h": "1dcecc53fc2c7e03af76b037833c7b592a298dacdd8d1bac29a0532ad0017fb9",
     "style.cpp": "5fce166527f550b1a51abfdd2e05ee626e940669e5001316b91084470c80eaff",
     "style.h": "20df9c91d6a039b258e5e6d9cb8b53e5cf86c0b8b40d8df5fb1c2c894f8edd80",
@@ -34,15 +36,15 @@
     "typo_alts.cpp": "f11f09cf0e45100407a2619e1d233ea1fd608829cf37fc1a4df996fa2b6286cb",
     "typo_alts.h": "92dc09a120fff30314e69718b40e7658aff2618a54706e8d26e4e2f33a2fa5d5"
   },
-  "release": "shuntelligence-open-v1",
+  "release": "shuntelligence-open-v2",
   "assets": {
-    "shuntelligence-open-engine-v1.zip": {
-      "sha256": "92a5b72d01d6f52a81bef9a0f83159d81bd14d5ebfaa80f09c1eb59dc47bdd89",
-      "size": 99688
+    "shuntelligence-open-engine-v2.zip": {
+      "sha256": "2370d2ff77539eb2bebd0bff25ffad4549e4924b69ae37ac47f18d9ddcf272de",
+      "size": 148018
     },
     "kkc_lex_clean.bin": {
-      "sha256": "d39c3ac8ed890d4fe81723d318cc26abd204eedd169de7fa11f3af8e7247dfb5",
-      "size": 67011850
+      "sha256": "79664e6f29cc5d2059650e957fc0856e716ede383095c48ccc2ecc88b709f094",
+      "size": 68731976
     },
     "kkc_variants_clean.tsv": {
       "sha256": "ea3d41dc049f7b84a93e6d2a843db5655bc336650f61ef5f2b33d317f2749fb4",
@@ -51,6 +53,18 @@
     "shuntelligence-open-S9.bin": {
       "sha256": "38bb28a57010e73b3f45db02c40fe0527c091139f89f083d01c78f19d5999dca",
       "size": 8264088
+    },
+    "shuntelligence-open-M5.bin": {
+      "sha256": "c23189d5c2da142efe53a293aa4c37f6c12c358e940b4ab052345180a1aa0915",
+      "size": 19745944
+    },
+    "shuntelligence-open-XS6.bin": {
+      "sha256": "65d97597b06372394bc33503a66506541f284db5c15bb523bd3933da1071ed4d",
+      "size": 2704024
+    },
+    "shuntelligence-open-PureXS2.bin": {
+      "sha256": "7024ade1805820df7c239ac7aafb03086ae0a29ccf59c7e13d2c82c4fbbbf918",
+      "size": 2703000
     },
     "LICENSE.txt": {
       "sha256": "cf3038aa495ce310cf1023da61b6b50d186efadec54bee765b122bcd60f1b8d1",

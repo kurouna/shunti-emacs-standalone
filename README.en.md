@@ -190,7 +190,7 @@ build contain the following. The license texts are in `LICENSES\`, which `build.
 |:---|:---|
 | shuntelligence Open engine, shunti IME `desktop/core` | MIT (Copyright (c) 2026 shuntilettuce) |
 | Conversion model (`shuntelligence-open-*.bin`) | MIT (Copyright (c) 2026 shuntilettuce) |
-| Clean dictionary (`kkc_lex_clean.bin`, `kkc_variants_clean.tsv`) | MIT for the publisher's own part; the parts from Mozc are BSD 3-Clause, the IPAdic license and public domain (`LICENSES\shuntelligence-open-v1.txt`) |
+| Clean dictionary (`kkc_lex_clean.bin`, `kkc_variants_clean.tsv`) | MIT for the publisher's own part; the parts from Mozc are BSD 3-Clause, the IPAdic license and public domain (`LICENSES\shuntelligence-open-v2.txt`) |
 | `src/sexp.cc`, `src/sexp.h` (derived from Mozc) | BSD 3-Clause (`LICENSES\mozc.txt`) |
 | MSVC runtime (statically linked) | Redistributable under the Visual Studio license |
 

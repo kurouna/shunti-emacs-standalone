@@ -51,8 +51,10 @@ foreach ($p in $pins.core.PSObject.Properties) {
     Get-Pinned "$raw/desktop/core/$($p.Name)" (Join-Path $up "desktop/core/$($p.Name)") $p.Value
 }
 $rel = "https://github.com/$($pins.upstream)/releases/download/$($pins.release)"
+# shuntelligence-open-v2 ships the engine as shuntelligence-open-engine-v2.zip
+$engineZip = ($pins.release -replace '^shuntelligence-open-', 'shuntelligence-open-engine-') + '.zip'
 $assets = Join-Path $WorkDir 'assets'
-foreach ($name in @('shuntelligence-open-engine-v1.zip', 'kkc_lex_clean.bin', 'kkc_variants_clean.tsv', 'LICENSE.txt', $modelFile)) {
+foreach ($name in @($engineZip, 'kkc_lex_clean.bin', 'kkc_variants_clean.tsv', 'LICENSE.txt', $modelFile)) {
     Get-Pinned "$rel/$name" (Join-Path $assets $name) $pins.assets.$name.sha256
 }
 
@@ -61,8 +63,11 @@ foreach ($name in @('shuntelligence-open-engine-v1.zip', 'kkc_lex_clean.bin', 'k
 $src = Join-Path $WorkDir 'src'
 if (Test-Path $src) { Remove-Item -Recurse -Force $src }
 New-Item -ItemType Directory -Force $src | Out-Null
-Expand-Archive -Force (Join-Path $assets 'shuntelligence-open-engine-v1.zip') (Join-Path $src 'zip')
-$engine = Join-Path $src 'zip/shuntelligence-open-engine-v1'
+Expand-Archive -Force (Join-Path $assets $engineZip) (Join-Path $src 'zip')
+# the folder in the zip that holds engine.cpp
+$engine = @(Get-ChildItem -Recurse -Filter engine.cpp (Join-Path $src 'zip') | ForEach-Object DirectoryName)
+if ($engine.Count -ne 1) { throw "expected one engine.cpp in $engineZip, found $($engine.Count)" }
+$engine = $engine[0]
 New-Item -ItemType Directory -Force (Join-Path $src 'desktop') | Out-Null
 Copy-Item -Recurse (Join-Path $up 'desktop/core') (Join-Path $src 'desktop/core')
 Push-Location $src
@@ -121,7 +126,7 @@ $lic = Join-Path $OutDir 'LICENSES'
 New-Item -ItemType Directory -Force $lic | Out-Null
 Copy-Item -Force (Join-Path $PSScriptRoot 'LICENSE') (Join-Path $lic 'shunti-emacs-standalone.txt')
 Copy-Item -Force (Join-Path $PSScriptRoot 'LICENSE.mozc') (Join-Path $lic 'mozc.txt')
-Copy-Item -Force (Join-Path $assets 'LICENSE.txt') (Join-Path $lic 'shuntelligence-open-v1.txt')
+Copy-Item -Force (Join-Path $assets 'LICENSE.txt') (Join-Path $lic "$($pins.release).txt")
 Copy-Item -Force (Join-Path $engine 'LICENSE') (Join-Path $lic 'shuntelligence-engine.txt')
 Copy-Item -Force (Join-Path $up 'desktop/windows/LICENSE.txt') (Join-Path $lic 'shunti-ime-windows.txt')
 Copy-Item -Force (Join-Path $up 'LICENSE') (Join-Path $lic 'shunti-ime-repository.txt')

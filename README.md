@@ -192,7 +192,7 @@ This software is released under the [MIT License](./LICENSE). `src/sexp.cc` and 
 |:---|:---|
 | shuntelligence Open のエンジン・shunti IME の `desktop/core` | MIT（Copyright (c) 2026 shuntilettuce） |
 | 変換モデル（`shuntelligence-open-*.bin`） | MIT（Copyright (c) 2026 shuntilettuce） |
-| クリーン辞書（`kkc_lex_clean.bin`・`kkc_variants_clean.tsv`） | 独自の部分は MIT。Mozc 由来の部分は BSD 3-Clause・IPAdic ライセンス・パブリックドメイン（`LICENSES\shuntelligence-open-v1.txt`） |
+| クリーン辞書（`kkc_lex_clean.bin`・`kkc_variants_clean.tsv`） | 独自の部分は MIT。Mozc 由来の部分は BSD 3-Clause・IPAdic ライセンス・パブリックドメイン（`LICENSES\shuntelligence-open-v2.txt`） |
 | `src/sexp.cc`・`src/sexp.h`（Mozc を元にしたもの） | BSD 3-Clause（`LICENSES\mozc.txt`） |
 | MSVC ランタイム（静的リンク） | Visual Studio のライセンスで再配布が認められているもの |
 
