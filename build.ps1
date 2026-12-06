@@ -91,8 +91,9 @@ $obj = Join-Path $WorkDir 'obj'
 New-Item -ItemType Directory -Force $obj | Out-Null
 $core = Join-Path $src 'desktop/core'
 $sources = @(Get-ChildItem $core -Filter *.cpp | ForEach-Object FullName) +
-    # engine.cpp and, from v2 on, the glide decoder (glide.cpp, glide_nn.cpp); engine_avx2.cpp is built apart
-    @(Get-ChildItem $engine -Filter *.cpp | Where-Object Name -ne 'engine_avx2.cpp' | ForEach-Object FullName) +
+    # engine.cpp and, from v2 on, the glide decoder (glide.cpp, glide_nn.cpp) it calls. Not example.cpp (it has a
+    # main) nor engine_avx2.cpp (built apart above)
+    @(Get-ChildItem $engine -Filter *.cpp | Where-Object { $_.Name -eq 'engine.cpp' -or $_.Name -like 'glide*.cpp' } | ForEach-Object FullName) +
     @(Get-ChildItem (Join-Path $PSScriptRoot 'src') -Filter *.cc | ForEach-Object FullName)
 $common = '/nologo /O2 /MT /EHsc /std:c++17 /utf-8 /W3 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /DWIN32_LEAN_AND_MEAN'
 $exe = Join-Path $obj 'shunti_emacs_helper.exe'
