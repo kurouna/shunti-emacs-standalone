@@ -111,6 +111,41 @@ AVX2 があればそれを使い、無ければ使わずに動きます（実行
 - shunti IME は、長い読みの前の方を固定していき、末尾の何文字かだけを変換し直します。その字数は
   最初の変換にかかった時間から決めます。決めた字数にしたいときは `--keep=N` を渡します
 
+### 設定（settings.json）
+
+`--profile_dir` の `settings.json` に書いた設定を使います（既定では
+`%APPDATA%\shunti-emacs-standalone\settings.json`）。ファイルが無ければ既定のままです。キー名と値は
+shunti IME の `settings.json` と同じで、helper は下の項目だけを読みます（挨拶の `settings` に一覧があります）。
+書いていない項目・型の違う値は既定のまま、範囲の外の数は範囲に収めます。
+
+```json
+{ "space_fullwidth": false, "punct": 1 }
+```
+
+| キー | 既定 | 働き |
+|:---|:---|:---|
+| `space_fullwidth` | `true` | 打っていないときのスペースを全角にする（Shift で逆）。`false` で常に半角 |
+| `punct` | `0` | 句読点：0 = 、。 1 = ，． 2 = 、． 3 = ，。 |
+| `digits_fullwidth` | `false` | 数字を全角で入れる |
+| `numpad` | `0` | テンキー：0 = いつも半角、1 = 数字の設定に合わせる、2 = いつも全角 |
+| `half_symbols` | `""` | 半角で入れる記号（例 `"!?()"`） |
+| `live` | `true` | 打っている間も候補を出す |
+| `live_display` | `false` | ライブ変換：スペースを押す前から変換して見せる |
+| `live_commit` | `true` | 長い入力の前の方を固定していく |
+| `punct_commit` | `false` | 句読点を打ったら確定する |
+| `caps_alpha` | `false` | 大文字で打ち始めたら英字のまま |
+| `latin_auto` | `true` | ローマ字で打った英単語を文脈で英字にする |
+| `typo_fix` | `true` | ローマ字の打ち間違いを直す |
+| `typo_level` | `1` | 直しの強さ：0 控えめ・1 普通・2 強め |
+| `page_size` | `9` | 候補の 1 ページの数（5〜9） |
+
+- 変えたら helper を起動し直す必要はありません。何も打っていないときに次のキーを押すと読み直します
+  （打っている途中の変換には、次に打ち始めるまで効きません）
+- ファイルを消すと既定に戻ります。JSON として読めないファイルのときは、直前の設定のまま動き、
+  ファイルには触りません
+- helper がこのファイルを書き換えることはありません。書き換える側は、一時ファイルに書いてから
+  置き換えると、書きかけを読まれません
+
 ### 動作確認
 
 helper 単体で「かんじ」を変換・確定できるかを確かめられます。最後の行に `(result ...)` が出れば
@@ -127,7 +162,7 @@ py -I tests\test_protocol.py
 ```
 
 `mozc.el` から使えるかは、手を入れていない `mozc.el` を Emacs のバッチモードで動かすテストで確かめます
-（Emacs が要ります）。挨拶・変換・確定・取り消し・`mozc-mode` の入れ直しを、候補の表示の 2 つの型
+（Emacs が要ります）。挨拶・変換・確定・取り消し・`mozc-mode` の入れ直し・`settings.json` を、候補の表示の 2 つの型
 （overlay と echo-area）で試します。
 
 ```powershell
@@ -153,7 +188,7 @@ profile（`%APPDATA%\shunti-emacs-standalone`）に触れていないことも�
 ## Mozc 版との違い・制限事項
 
 - **`mozc-user-dict.el` と `mozc-config.el` は使えません**：どちらも Mozc のファイルを読み書きする
-  ものです
+  ものです。設定は `settings.json`（上の「設定」）で変えます
 - **追加のコマンド**：`SendCommand` は Mozc 版と同じ `convert-reverse`（再変換）と `undo`（確定の
   取り消し）に加えて、`set-context "文字列"`（カーソルの前の文を渡し、次の変換の手がかりにする）を
   受け付けます。`mozc.el` はどれも使いませんが、エディタ側から呼べます（挨拶の `send-command` に

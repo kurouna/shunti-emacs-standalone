@@ -144,4 +144,14 @@ sent: mozc.el would hand it back to Emacs, which waits for the rest of a key seq
     (mozc-el-compat-type "kisha" ?\s 'return)
     (should (equal (mozc-el-compat-text) "あ記者"))))
 
+(ert-deftest mozc-el-compat-settings-file ()
+  "settings.json in the profile changes the idle Space from full-width to half-width, with no restart."
+  (mozc-el-compat-with-helper
+    (mozc-el-compat-type ?\s)
+    (should (equal (mozc-el-compat-text) "　"))
+    (with-temp-file (expand-file-name "settings.json" profile)
+      (insert "{\"space_fullwidth\": false}"))
+    (mozc-el-compat-type ?\s)
+    (should (equal (mozc-el-compat-text) "　 "))))
+
 ;;; mozc-el-compat.el ends here

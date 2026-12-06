@@ -111,6 +111,42 @@ Give the folder of `mozc.el` and the path of `shunti_emacs_helper.exe` (`~/.emac
 - shunti IME freezes the front of a long reading and converts only the last few characters again. It
   picks that count from how long the first conversion took; pass `--keep=N` to set it yourself
 
+### Settings (settings.json)
+
+The helper reads `settings.json` in `--profile_dir` (by default
+`%APPDATA%\shunti-emacs-standalone\settings.json`). Without the file it uses the defaults. Keys and
+values are those of shunti IME's `settings.json`; the helper reads only the keys below (the greeting's
+`settings` lists them). A key that is missing or has a value of another type keeps its default, and a
+number out of range is brought into it.
+
+```json
+{ "space_fullwidth": false, "punct": 1 }
+```
+
+| Key | Default | Meaning |
+|:---|:---|:---|
+| `space_fullwidth` | `true` | A Space typed with nothing composing is full-width (Shift gives the other). `false`: always half-width |
+| `punct` | `0` | Punctuation: 0 = 、。 1 = ，． 2 = 、． 3 = ，。 |
+| `digits_fullwidth` | `false` | Type digits full-width |
+| `numpad` | `0` | Numeric keypad: 0 = always half-width, 1 = as digits, 2 = always full-width |
+| `half_symbols` | `""` | Symbols typed half-width (e.g. `"!?()"`) |
+| `live` | `true` | Show candidates while typing |
+| `live_display` | `false` | Live conversion: show the conversion before Space |
+| `live_commit` | `true` | Fix the front of a long input as it grows |
+| `punct_commit` | `false` | Commit when a punctuation mark is typed |
+| `caps_alpha` | `false` | Keep letters after a capital that starts a word |
+| `latin_auto` | `true` | Turn English words typed in romaji into letters by context |
+| `typo_fix` | `true` | Correct romaji typos |
+| `typo_level` | `1` | Strength of the correction: 0 mild, 1 normal, 2 strong |
+| `page_size` | `9` | Candidates per page (5–9) |
+
+- No restart is needed: the file is read again at the next key typed with nothing composing (a
+  composition in progress keeps its settings until the next one starts)
+- Deleting the file restores the defaults. A file that is not valid JSON leaves the last settings in
+  place and is not touched
+- The helper never writes the file. A writer that writes a temp file and renames it over the old one
+  is never read half-written
+
 ### Check
 
 This converts and commits "kanji" with the helper alone; the last line should carry `(result ...)`.
@@ -127,7 +163,7 @@ py -I tests\test_protocol.py
 ```
 
 Whether `mozc.el` can use the helper is checked by running an unmodified `mozc.el` in Emacs' batch mode
-(needs Emacs). It tries the greeting, conversion, commit, cancel and turning `mozc-mode` off and on, with
+(needs Emacs). It tries the greeting, conversion, commit, cancel, turning `mozc-mode` off and on and `settings.json`, with
 both candidate styles (overlay and echo-area).
 
 ```powershell
@@ -152,7 +188,7 @@ Working from Emacs' stock `mozc.el` comes first. Anything added to the helper ke
 
 ## Differences from the Mozc build, and limits
 
-- **`mozc-user-dict.el` and `mozc-config.el` do not work**: both read and write Mozc's files
+- **`mozc-user-dict.el` and `mozc-config.el` do not work**: both read and write Mozc's files. Settings go in `settings.json` (see "Settings" above)
 - **Extra command**: besides `convert-reverse` (reconvert) and `undo` (take a commit back), as in the
   Mozc build, `SendCommand` accepts `set-context "TEXT"` (the text before the cursor, a hint for the
   next conversion). `mozc.el` uses none of them, but an editor can (the greeting's `send-command`

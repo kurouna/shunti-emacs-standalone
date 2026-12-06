@@ -5,6 +5,7 @@ mode keys, conversion / paging / commit, undo and reconversion, and that learnin
 Each test uses a fresh temp profile and --keep=16 (the Composer otherwise times the first conversion to
 decide how much input to keep unfrozen).
 """
+import json
 import os
 import random
 import shutil
@@ -69,6 +70,7 @@ class GreetingTest(unittest.TestCase):
             self.assertIs(g['mozc-emacs-helper'], True)
             self.assertEqual(g['config']['preedit-method'], 'roman')
             self.assertEqual(g['send-command'], ['convert-reverse', 'undo', 'set-context'])
+            self.assertEqual(g['settings'], SETTINGS_KEYS)
             self.assertEqual(g['engine'], 'shunti')
             self.assertTrue(g['model'])
             # CI builds with -Version and checks the greeting says it (the tag without the v)
@@ -298,6 +300,106 @@ class UndoReconvertTest(Base):
         # A key that starts no composition, or another command, takes the context away
         for between in (lambda: self.h.key('left'), lambda: self.h.key('escape'), lambda: self.h.command('undo')):
             self.assertEqual(plain, self.convert_kisya([train, between]))
+
+# The keys of <profile_dir>settings.json the helper reads, in the greeting's order.
+SETTINGS_KEYS = ['space_fullwidth', 'punct', 'digits_fullwidth', 'numpad', 'half_symbols', 'live',
+                 'live_display', 'live_commit', 'punct_commit', 'caps_alpha', 'latin_auto', 'typo_fix',
+                 'typo_level', 'page_size']
+
+
+class SettingsTest(Base):
+    """<profile_dir>settings.json: read before a key whenever nothing is composing, no restart needed."""
+
+    def path(self):
+        return os.path.join(self.h.profile, 'settings.json')
+
+    def write(self, value, raw=None):
+        """Replaces the file as elecxzy does (a temp file renamed over it)."""
+        tmp = self.path() + '.tmp'
+        with open(tmp, 'wb') as f:
+            f.write(raw if raw is not None else json.dumps(value).encode('utf-8'))
+        os.replace(tmp, self.path())
+
+    def idle_space(self, *mods):
+        return result(self.h.key('space', *mods))
+
+    def typed(self, text):
+        """The preedit after typing text, then cancelled."""
+        shown = preedit_text(self.h.type(text))
+        for _ in range(3):
+            if not self.h.key('escape').get('preedit'):
+                break
+        return shown
+
+    def test_space_width_follows_the_file_without_a_restart(self):
+        self.assertEqual(self.idle_space(), '　')  # no file: the engine's defaults
+        self.write({'space_fullwidth': False})
+        self.assertEqual(self.idle_space(), ' ')
+        self.assertEqual(self.idle_space('shift'), '　')  # Shift still gives the other width
+        self.write({'space_fullwidth': True})
+        self.assertEqual(self.idle_space(), '　')
+
+    def test_deleting_the_file_restores_the_defaults(self):
+        self.write({'space_fullwidth': False})
+        self.assertEqual(self.idle_space(), ' ')
+        os.remove(self.path())
+        self.assertEqual(self.idle_space(), '　')
+
+    def test_a_change_waits_until_nothing_is_composing(self):
+        self.h.type('ka')
+        self.write({'punct': 1})
+        self.assertEqual(preedit_text(self.h.type(',')), 'か、')  # the composition keeps what it started with
+        self.h.key('enter')
+        self.assertEqual(self.typed('ka,'), 'か，')
+
+    def test_a_broken_file_keeps_the_last_values_and_is_left_alone(self):
+        self.write({'space_fullwidth': False})
+        self.assertEqual(self.idle_space(), ' ')
+        self.write(None, raw=b'{"space_fullwidth": tr')
+        self.assertEqual(self.idle_space(), ' ')
+        self.assertFalse([f for f in os.listdir(self.h.profile) if 'broken' in f])
+        with open(self.path(), 'rb') as f:
+            self.assertEqual(f.read(), b'{"space_fullwidth": tr')
+        self.write(None, raw=b'[1, 2]')  # JSON, but not an object
+        self.assertEqual(self.idle_space(), ' ')
+
+    def test_wrong_types_and_unknown_keys_are_ignored(self):
+        self.write({'space_fullwidth': 'no', 'theme': 'dark', 'private_mode': True, 'punct': 1e300})
+        self.assertEqual(self.idle_space(), '　')
+        self.assertEqual(self.typed('ka,'), 'か、')  # a number out of range is clamped, never undefined
+        self.write({'punct': 3})
+        self.assertEqual(self.typed('ka,.'), 'か，。')
+
+    def test_a_bom_is_accepted(self):
+        self.write(None, raw=b'\xef\xbb\xbf{"space_fullwidth": false}')
+        self.assertEqual(self.idle_space(), ' ')
+
+    def test_digits_and_half_symbols(self):
+        self.write({'digits_fullwidth': True, 'half_symbols': '!'})
+        self.assertEqual(self.typed('1!?'), '１!？')
+
+    def test_page_size(self):
+        self.write({'page_size': 5})
+        self.h.type('kanji')
+        w = self.h.key('space')['candidate-window']
+        self.assertEqual(w['page-size'], 5)
+        self.assertLessEqual(len(w['candidate']), 5)
+        self.h.key('escape')
+        self.h.key('escape')
+        self.write({'page_size': 1})  # clamped to 5..9, as the engine does
+        self.h.type('kanji')
+        self.assertEqual(self.h.key('space')['candidate-window']['page-size'], 5)
+
+    def test_live_display_converts_while_typing(self):
+        self.write({'live_display': True})
+        shown = self.typed('kanji')
+        self.assertNotEqual(shown, 'かんじ')
+
+    def test_a_new_session_reads_the_file(self):
+        self.h.request(f'DeleteSession {self.h.sid}')
+        self.write({'space_fullwidth': False})
+        self.h.create()
+        self.assertEqual(self.idle_space(), ' ')
 
 
 class LearningTest(unittest.TestCase):

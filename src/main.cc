@@ -13,6 +13,10 @@
 //   (EVENT_ID SendCommand SESSION_ID undo)
 //   (EVENT_ID SendCommand SESSION_ID set-context "TEXT")     ; not in Mozc: the text left of the cursor
 //
+// Settings come from <profile_dir>\settings.json (the keys of shunti IME's settings.json that make sense
+// here, listed in the greeting as (settings . (KEY...))).  The file is looked at before a key whenever
+// nothing is composing, so a change takes effect without a restart; the protocol itself has no setting.
+//
 // The dictionary and the model are read from the exe's own directory.  Learning and the user
 // dictionary live in --profile_dir (default %APPDATA%\shunti-emacs-standalone).
 
@@ -37,6 +41,8 @@
 #include "composer.h"
 #include "converter.h"
 #include "engine.h"
+#include "json.h"
+#include "settings.h"
 #include "sexp.h"
 #include "store.h"
 #include "text.h"
@@ -169,6 +175,142 @@ void OpenEngine(Engine& engine, const fs::path& data_dir, const fs::path& profil
     engine.style = std::make_unique<shunti::StyleLog>(profile / L"style.json");
 }
 
+// ---------------------------------------------------------------- settings
+
+// The keys of settings.json this helper reads, as the greeting lists them.  Each has the engine's type and
+// default (shunti::Settings) and is clamped as the engine's load_settings does.  Left out: what needs a
+// window, a timer (live_wait) or a file of its own (ai_learn), the Windows key handling, and rephrase /
+// proofread (the helper does not load their tables, so they would change nothing).
+constexpr const char* kSettingKeys[] = {
+    "space_fullwidth", "punct", "digits_fullwidth", "numpad", "half_symbols", "live", "live_display",
+    "live_commit", "punct_commit", "caps_alpha", "latin_auto", "typo_fix", "typo_level", "page_size",
+};
+
+struct Settings {
+    bool space_fullwidth, digits_fullwidth, live, live_display, live_commit, punct_commit, caps_alpha, latin_auto, typo_fix;
+    int punct, numpad, typo_level, page_size;
+    std::string half_symbols;
+    Settings() {
+        const shunti::Settings d;
+        space_fullwidth = d.space_fullwidth;
+        digits_fullwidth = d.digits_fullwidth;
+        live = d.live;
+        live_display = d.live_display;
+        live_commit = d.live_commit;
+        punct_commit = d.punct_commit;
+        caps_alpha = d.caps_alpha;
+        latin_auto = d.latin_auto;
+        typo_fix = d.typo_fix;
+        punct = d.punct;
+        numpad = d.numpad;
+        typo_level = d.typo_level;
+        page_size = d.page_size;
+        half_symbols = d.half_symbols;
+    }
+};
+
+// Reads the keys above from a JSON object; a key that is missing or of another type keeps its default.
+// False when the text is not a JSON object.
+bool ParseSettings(std::string text, Settings& out) {
+    if (text.size() >= 3 && text.compare(0, 3, "\xEF\xBB\xBF") == 0) text.erase(0, 3);  // a BOM (Notepad)
+    shunti::json::Value v;
+    if (!shunti::json::Parser(text).parse(v) || v.type != shunti::json::Value::Object) return false;
+    Settings s;
+    auto boolean = [&](const char* k, bool& o) {
+        const shunti::json::Value* x = v.get(k);
+        if (x && x->type == shunti::json::Value::Bool) o = x->b;
+    };
+    // Clamped while still a double: casting one out of int's range is undefined.
+    auto number = [&](const char* k, int& o, int lo, int hi) {
+        const shunti::json::Value* x = v.get(k);
+        if (x && x->type == shunti::json::Value::Number && x->num == x->num) o = int(std::clamp(x->num, double(lo), double(hi)));
+    };
+    boolean("space_fullwidth", s.space_fullwidth);
+    boolean("digits_fullwidth", s.digits_fullwidth);
+    boolean("live", s.live);
+    boolean("live_display", s.live_display);
+    boolean("live_commit", s.live_commit);
+    boolean("punct_commit", s.punct_commit);
+    boolean("caps_alpha", s.caps_alpha);
+    boolean("latin_auto", s.latin_auto);
+    boolean("typo_fix", s.typo_fix);
+    // punct: the engine keeps the low two bits of any number
+    if (const shunti::json::Value* x = v.get("punct"); x && x->type == shunti::json::Value::Number && x->num == x->num)
+        s.punct = int(int64_t(std::clamp(x->num, -1e15, 1e15)) & 3);
+    number("numpad", s.numpad, 0, 2);
+    number("typo_level", s.typo_level, 0, 2);
+    number("page_size", s.page_size, 5, 9);
+    if (const shunti::json::Value* x = v.get("half_symbols"); x && x->type == shunti::json::Value::String) s.half_symbols = x->str;
+    out = s;
+    return true;
+}
+
+// <profile_dir>\settings.json, looked at again whenever its time or size changes.  Unlike the engine's
+// SettingsFile, a deleted file means the defaults again, and a file that cannot be read or parsed is left as
+// it is (never renamed aside) while the last values stay: a writer that is half way through comes back right.
+class SettingsWatch {
+public:
+    explicit SettingsWatch(fs::path p) : path_(std::move(p)) {}
+
+    // Reads the file again if it changed.  generation() goes up whenever the values do.
+    void Refresh() {
+        WIN32_FILE_ATTRIBUTE_DATA a{};
+        if (!GetFileAttributesExW(path_.c_str(), GetFileExInfoStandard, &a)) {
+            if (exists_) {
+                exists_ = false;
+                Set(Settings());
+            }
+            return;
+        }
+        const uint64_t time = (uint64_t(a.ftLastWriteTime.dwHighDateTime) << 32) | a.ftLastWriteTime.dwLowDateTime;
+        const uint64_t size = (uint64_t(a.nFileSizeHigh) << 32) | a.nFileSizeLow;
+        if (exists_ && time == time_ && size == size_) return;
+        std::string text;
+        if (size > kMaxSize || !Read(text)) return;  // locked or being replaced: try again before the next key
+        exists_ = true;
+        time_ = time;
+        size_ = size;
+        Settings s;
+        if (ParseSettings(text, s)) Set(s);  // broken: keep the last values until the file changes again
+    }
+
+    const Settings& get() const { return values_; }
+    uint64_t generation() const { return generation_; }
+
+private:
+    static constexpr uint64_t kMaxSize = 1 << 20;
+
+    // Shares delete and write, so a writer can rename a new file over this one while it is open.
+    bool Read(std::string& out) const {
+        HANDLE f = CreateFileW(path_.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (f == INVALID_HANDLE_VALUE) return false;
+        bool ok = true;
+        out.clear();
+        char buf[4096];
+        for (;;) {
+            DWORD n = 0;
+            if (!::ReadFile(f, buf, sizeof buf, &n, nullptr)) { ok = false; break; }
+            if (n == 0) break;
+            out.append(buf, n);
+            if (out.size() > kMaxSize) { ok = false; break; }
+        }
+        CloseHandle(f);
+        return ok;
+    }
+
+    void Set(const Settings& s) {
+        values_ = s;
+        generation_++;
+    }
+
+    fs::path path_;
+    bool exists_ = false;
+    uint64_t time_ = 0, size_ = 0;
+    Settings values_;
+    uint64_t generation_ = 0;
+};
+
 // ---------------------------------------------------------------- keys
 
 struct KeyInput {
@@ -276,6 +418,7 @@ struct Session {
     bool on = true;           // hiragana (true) or direct
     u16 context;              // set-context: the text left of the cursor (for the next SendKey only, if it starts a composition)
     u16 drop_on_cancel;       // an undo's original text: Mozc drops it on cancel, the Composer commits it
+    uint64_t settings = UINT64_MAX;  // the SettingsWatch generation applied to the composer
     Session(Engine& e) : composer(&e.conv, e.learning.get(), e.dict.get()) {
         composer.set_style_log(e.style.get());
         composer.set_context_provider([this]() {
@@ -295,7 +438,8 @@ struct Reply {
 
 class Helper {
 public:
-    Helper(Engine& e, std::optional<size_t> keep) : engine_(e), keep_(keep) {}
+    Helper(Engine& e, std::optional<size_t> keep, const fs::path& profile)
+        : engine_(e), keep_(keep), settings_(profile / L"settings.json") {}
 
     void Loop() {
         std::string line;
@@ -327,6 +471,7 @@ public:
                 if (tokens.size() < 6) ErrorExit(kErrWrongNumberOfArguments, "Wrong number of arguments");
                 if (!ParseU32(tokens[3], session_id)) ErrorExit(kErrWrongTypeArgument, "Session ID is not an integer");
                 Session& s = Get(session_id);
+                ApplySettings(s);
                 Reply r = SendKey(s, ParseKeys(tokens, 4, tokens.size() - 1));
                 output = Output(s, r);
                 // set-context is for this key only: a key that started no composition (a cursor move,
@@ -351,6 +496,7 @@ public:
                     output = "()";
                 } else {
                     s.context.clear();  // only the next SendKey takes a context
+                    ApplySettings(s);
                     Reply r = name == "undo" ? Undo(s) : ConvertReverse(s, shunti::from_utf8(text));
                     output = Output(s, r);
                 }
@@ -385,7 +531,37 @@ private:
         s->context.clear();
         s->drop_on_cancel.clear();
         if (keep_) s->composer.set_keep(*keep_);
+        ApplySettings(*s);
         return s;
+    }
+
+    // Brings the session (and the engine) up to settings.json, unless it is composing: a composition keeps
+    // what it started with, as in shunti IME, which reads its settings when typing starts.
+    void ApplySettings(Session& s) {
+        if (s.composer.composing()) return;
+        settings_.Refresh();
+        const Settings& v = settings_.get();
+        if (s.settings != settings_.generation()) {
+            shunti::ComposerOptions& o = s.composer.options;
+            o.space_fullwidth = v.space_fullwidth;
+            o.punct = v.punct;
+            o.digits_fullwidth = v.digits_fullwidth;
+            o.numpad = v.numpad;
+            o.half_symbols = shunti::from_utf8(v.half_symbols);
+            o.live = v.live;
+            o.live_display = v.live_display;
+            o.live_wait = false;  // needs a timer to convert once typing stops: this helper only answers keys
+            o.live_commit = v.live_commit;
+            o.punct_commit = v.punct_commit;
+            o.caps_alpha = v.caps_alpha;
+            s.settings = settings_.generation();
+        }
+        // Engine-wide: the converter is shared by every session, and so is the page size (the candidate
+        // window below reads it too, so the shown page and the digit that picks from it agree).
+        shunti::Composer::PAGE = v.page_size;
+        if (v.latin_auto != latin_) engine_.conv.set_latin(latin_ = v.latin_auto);
+        const float bias = shunti::typo_bias_of(v.typo_level);
+        engine_.conv.set_typo(v.typo_fix, bias);  // does nothing when unchanged
     }
 
     // Starts a session for an id this helper does not know, as Mozc's ClientPool does, instead of exiting.
@@ -612,6 +788,8 @@ private:
     std::map<uint32_t, std::unique_ptr<Session>> sessions_;
     std::unique_ptr<Session> spare_;
     uint32_t next_id_ = 1;
+    SettingsWatch settings_;
+    bool latin_ = true;  // the converter's default
 };
 
 BOOL WINAPI OnConsoleCtrl(DWORD) {
@@ -672,13 +850,15 @@ int main() {
     OpenEngine(engine, ExeDir(), profile);
     SetConsoleCtrlHandler(OnConsoleCtrl, TRUE);
 
+    std::string keys;
+    for (const char* k : kSettingKeys) keys += (keys.empty() ? "" : " ") + std::string(k);
     const std::string greeting = std::string("((mozc-emacs-helper . t)(version . ") + QuoteString(SHUNTI_EMACS_VERSION) +
                                  ")(config . ((preedit-method . roman)))(send-command . (convert-reverse undo set-context))"
-                                 "(engine . shunti)(model . " + QuoteString(engine.model) + "))\n";
+                                 "(engine . shunti)(model . " + QuoteString(engine.model) + ")(settings . (" + keys + ")))\n";
     std::fwrite(greeting.data(), 1, greeting.size(), stdout);
     std::fflush(stdout);
 
-    Helper helper(engine, keep);
+    Helper helper(engine, keep, profile);
     helper.Loop();
     return 0;
 }
