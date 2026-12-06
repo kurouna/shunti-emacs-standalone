@@ -90,6 +90,28 @@ class GreetingTest(unittest.TestCase):
             finally:
                 h.close()
 
+    def test_a_folder_named_like_a_model_is_not_taken_for_one(self):
+        # The model is the one shuntelligence-open-*.bin file next to the exe; a folder of that name is skipped.
+        src = os.path.dirname(os.path.abspath(EXE))
+        d = tempfile.mkdtemp(prefix='shunti-model-')
+        try:
+            for name in os.listdir(src):
+                if name.endswith('.exe') or name.endswith('.bin') or name.endswith('.tsv'):
+                    dst = name.replace('shuntelligence-open-S9', 'shuntelligence-open-T1')
+                    try:
+                        os.link(os.path.join(src, name), os.path.join(d, dst))  # no 75 MB copy
+                    except OSError:
+                        shutil.copy(os.path.join(src, name), os.path.join(d, dst))
+            os.mkdir(os.path.join(d, 'shuntelligence-open-A0.bin'))  # sorts before the real one
+            h = Helper(os.path.join(d, os.path.basename(EXE)))
+            try:
+                self.assertEqual(h.greeting['model'], 'T1')
+            finally:
+                h.close()
+                shutil.rmtree(h.profile, ignore_errors=True)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
     def test_relative_profile_is_refused(self):
         p = subprocess.run([EXE, '--profile_dir=relative\\dir'], input=b'', capture_output=True, timeout=30)
         self.assertEqual(p.returncode, 1)
@@ -205,6 +227,18 @@ class ComposeTest(Base):
         out = self.h.key('kana')
         self.assertEqual(out['mode'], 'hiragana')
 
+    def test_eisu_toggles_like_hankaku(self):
+        # elecxzy sends the JIS 英数 key as eisu.  Mozc toggles hiragana / half-width alphanumeric with it; this
+        # helper has no alphanumeric mode, so it toggles hiragana / direct (ASCII), committing what is shown.
+        out = self.h.key('eisu')
+        self.assertEqual((out['mode'], out['consumed']), ('direct', True))
+        out = self.h.key('eisu')
+        self.assertEqual((out['mode'], out['consumed']), ('hiragana', True))
+        self.h.type('ka')
+        out = self.h.key('eisu')
+        self.assertEqual((out['mode'], result(out)), ('direct', 'か'))
+        self.assertNotIn('preedit', out)
+
     def test_unknown_session_id_starts_a_session(self):
         out = self.h.request('SendKey 42 97')
         self.assertEqual(out['emacs-session-id'], 42)
@@ -280,6 +314,13 @@ class UndoReconvertTest(Base):
         self.h.type('isyaniiku')
         out = self.h.key('space')
         self.assertEqual(preedit_text(out), '医者に行く')
+
+    def test_a_long_context_keeps_its_end(self):
+        # Front ends send at most 256 code points; a longer one is cut to its last 256, as in mozc-emacs-standalone.
+        # The cut falls inside a run of surrogate pairs, which must stay whole.
+        self.assertEqual(self.h.command('set-context', 'あ' * 5000 + '😀' * 300 + '病院の'), {})
+        self.h.type('isyaniiku')
+        self.assertEqual(preedit_text(self.h.key('space')), '医者に行く')
 
     def convert_kisya(self, before=()):
         """Runs the given requests, types きしゃ, converts it, cancels and returns the conversion."""
@@ -370,6 +411,45 @@ class SettingsTest(Base):
         self.write({'punct': 3})
         self.assertEqual(self.typed('ka,.'), 'か，。')
 
+    def test_an_empty_file_means_the_defaults(self):
+        # elecxzy reads an empty (or blank) settings.json as {} and shows the defaults, so the helper does too.
+        for raw in (b'', b' \r\n', b'\xef\xbb\xbf'):
+            self.write({'space_fullwidth': False})
+            self.assertEqual(self.idle_space(), ' ')
+            self.write(None, raw=raw)
+            self.assertEqual(self.idle_space(), '　', raw)
+
+    def test_a_replacement_with_the_same_size_and_time_is_seen(self):
+        # File times move in clock ticks (about 15.6 ms), so two writes in one tick can leave the time and the
+        # size as they were.  A rename puts another file there, which the helper must still notice.
+        self.write({'punct': 1})
+        self.assertEqual(self.typed('ka,'), 'か，')
+        before = os.stat(self.path())
+        self.write({'punct': 2})
+        os.utime(self.path(), ns=(before.st_atime_ns, before.st_mtime_ns))
+        after = os.stat(self.path())
+        self.assertEqual((after.st_size, after.st_mtime_ns), (before.st_size, before.st_mtime_ns))
+        self.assertEqual(self.typed('ka,.'), 'か、．')
+
+    def test_a_file_it_cannot_look_at_keeps_the_last_values(self):
+        # Only a missing file means the defaults.  Any other failure (a scanner, a writer holding the file) is
+        # tried again before the next key.
+        self.write({'space_fullwidth': False})
+        self.assertEqual(self.idle_space(), ' ')
+        user = os.environ['USERNAME']
+        deny = [['icacls', self.path(), '/deny', f'{user}:(RA)'], ['icacls', self.h.profile, '/deny', f'{user}:(RD)']]
+        try:
+            for c in deny:
+                subprocess.run(c, check=True, capture_output=True)
+            self.assertFalse(os.path.exists(self.path()))  # Python cannot look at it either
+            self.assertEqual(self.idle_space(), ' ')
+        finally:
+            for c in reversed(deny):
+                subprocess.run(['icacls', c[1], '/remove:d', user], check=True, capture_output=True)
+        self.assertEqual(self.idle_space(), ' ')
+        os.remove(self.path())
+        self.assertEqual(self.idle_space(), '　')
+
     def test_a_bom_is_accepted(self):
         self.write(None, raw=b'\xef\xbb\xbf{"space_fullwidth": false}')
         self.assertEqual(self.idle_space(), ' ')
@@ -432,7 +512,7 @@ class MonkeyTest(Base):
         ['space'], ['enter'], ['backspace'], ['escape'], ['left'], ['right'], ['up'], ['down'], ['tab'],
         ['pagedown'], ['pageup'], ['home'], ['end'], ['f7'], ['f8'], ['f10'], ['henkan'], ['muhenkan'],
         ['right', 'shift'], ['left', 'shift'], [ord('g'), 'ctrl'], [ord('h'), 'ctrl'], [ord('2')],
-        ['delete', 'ctrl'], ['off'], ['on'], ['hankaku'],
+        ['delete', 'ctrl'], ['off'], ['on'], ['hankaku'], ['eisu'],
     ]
 
     def test_random_keys_keep_every_reply_well_formed(self):

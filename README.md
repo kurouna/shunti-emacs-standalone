@@ -114,7 +114,7 @@ AVX2 があればそれを使い、無ければ使わずに動きます（実行
 ### 設定（settings.json）
 
 `--profile_dir` の `settings.json` に書いた設定を使います（既定では
-`%APPDATA%\shunti-emacs-standalone\settings.json`）。ファイルが無ければ既定のままです。キー名と値は
+`%APPDATA%\shunti-emacs-standalone\settings.json`）。ファイルが無いか空なら既定のままです。キー名と値は
 shunti IME の `settings.json` と同じで、helper は下の項目だけを読みます（挨拶の `settings` に一覧があります）。
 書いていない項目・型の違う値は既定のまま、範囲の外の数は範囲に収めます。
 

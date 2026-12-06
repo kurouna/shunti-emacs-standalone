@@ -60,6 +60,8 @@ namespace {
 constexpr const wchar_t* kLexFile = L"kkc_lex_clean.bin";
 constexpr const wchar_t* kVariantsFile = L"kkc_variants_clean.tsv";
 constexpr const wchar_t* kModelPrefix = L"shuntelligence-open-";
+// The most of the text before the cursor that set-context keeps, in code points.
+constexpr size_t kMaxContextChars = 256;
 
 // ---------------------------------------------------------------- text
 
@@ -74,6 +76,17 @@ int CodePoints(const u16& s, size_t n) {
     return count;
 }
 int CodePoints(const u16& s) { return CodePoints(s, s.size()); }
+
+// The last max_chars code points of s; a surrogate pair counts once and is never split.
+u16 LastCodePoints(const u16& s, size_t max_chars) {
+    size_t start = s.size(), count = 0;
+    while (start > 0 && count < max_chars) {
+        --start;
+        if (start > 0 && s[start] >= 0xDC00 && s[start] <= 0xDFFF && s[start - 1] >= 0xD800 && s[start - 1] <= 0xDBFF) --start;
+        count++;
+    }
+    return s.substr(start);
+}
 std::string Q(const u16& s) { return QuoteString(shunti::to_utf8(s)); }
 
 std::string WideToUtf8(const std::wstring& w) {
@@ -143,6 +156,7 @@ fs::path FindModel(const fs::path& dir, std::string& name) {
     std::error_code ec;
     std::vector<fs::path> found;
     for (const auto& e : fs::directory_iterator(dir, ec)) {
+        if (!e.is_regular_file(ec)) continue;  // a folder of that name is not a model
         const std::wstring f = e.path().filename().wstring();
         if (f.rfind(kModelPrefix, 0) == 0 && e.path().extension() == L".bin") found.push_back(e.path());
     }
@@ -210,9 +224,13 @@ struct Settings {
 };
 
 // Reads the keys above from a JSON object; a key that is missing or of another type keeps its default.
-// False when the text is not a JSON object.
+// An empty (or blank) file is {}, as elecxzy reads it.  False when the text is not a JSON object.
 bool ParseSettings(std::string text, Settings& out) {
     if (text.size() >= 3 && text.compare(0, 3, "\xEF\xBB\xBF") == 0) text.erase(0, 3);  // a BOM (Notepad)
+    if (text.find_first_not_of(" \t\r\n") == std::string::npos) {
+        out = Settings();
+        return true;
+    }
     shunti::json::Value v;
     if (!shunti::json::Parser(text).parse(v) || v.type != shunti::json::Value::Object) return false;
     Settings s;
@@ -254,22 +272,27 @@ public:
 
     // Reads the file again if it changed.  generation() goes up whenever the values do.
     void Refresh() {
-        WIN32_FILE_ATTRIBUTE_DATA a{};
-        if (!GetFileAttributesExW(path_.c_str(), GetFileExInfoStandard, &a)) {
-            if (exists_) {
+        // Attributes only: no data access, so no sharing conflict with a writer and nothing for a scanner to scan.
+        HANDLE f = Open(FILE_READ_ATTRIBUTES);
+        if (f == INVALID_HANDLE_VALUE) {
+            // Only a missing file means the defaults.  Anything else (a scanner, a writer holding the file, a
+            // file pending deletion) keeps the last values and is tried again before the next key.
+            const DWORD e = GetLastError();
+            if ((e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) && exists_) {
                 exists_ = false;
                 Set(Settings());
             }
             return;
         }
-        const uint64_t time = (uint64_t(a.ftLastWriteTime.dwHighDateTime) << 32) | a.ftLastWriteTime.dwLowDateTime;
-        const uint64_t size = (uint64_t(a.nFileSizeHigh) << 32) | a.nFileSizeLow;
-        if (exists_ && time == time_ && size == size_) return;
+        Stamp now;
+        const bool ok = StampOf(f, now);
+        CloseHandle(f);
+        if (!ok || (exists_ && now == stamp_)) return;
         std::string text;
-        if (size > kMaxSize || !Read(text)) return;  // locked or being replaced: try again before the next key
+        Stamp read;
+        if (now.size > kMaxSize || !Read(text, read)) return;  // locked or being replaced: try again before the next key
         exists_ = true;
-        time_ = time;
-        size_ = size;
+        stamp_ = read;
         Settings s;
         if (ParseSettings(text, s)) Set(s);  // broken: keep the last values until the file changes again
     }
@@ -280,15 +303,39 @@ public:
 private:
     static constexpr uint64_t kMaxSize = 1 << 20;
 
+    // Which file is there and how it was last written.  File times move in clock ticks (about 15.6 ms), so two
+    // writes of the same size in one tick look alike; a writer that renames a new file over this one (elecxzy)
+    // still changes the file index.
+    struct Stamp {
+        DWORD volume = 0;
+        uint64_t index = 0, time = 0, size = 0;
+        bool operator==(const Stamp& o) const { return volume == o.volume && index == o.index && time == o.time && size == o.size; }
+    };
+
+    static bool StampOf(HANDLE f, Stamp& s) {
+        BY_HANDLE_FILE_INFORMATION i{};
+        if (!GetFileInformationByHandle(f, &i)) return false;
+        s.volume = i.dwVolumeSerialNumber;
+        s.index = (uint64_t(i.nFileIndexHigh) << 32) | i.nFileIndexLow;
+        s.time = (uint64_t(i.ftLastWriteTime.dwHighDateTime) << 32) | i.ftLastWriteTime.dwLowDateTime;
+        s.size = (uint64_t(i.nFileSizeHigh) << 32) | i.nFileSizeLow;
+        return true;
+    }
+
     // Shares delete and write, so a writer can rename a new file over this one while it is open.
-    bool Read(std::string& out) const {
-        HANDLE f = CreateFileW(path_.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE Open(DWORD access) const {
+        return CreateFileW(path_.c_str(), access, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    }
+
+    // The text and the stamp of the same open file, so a replacement in between is seen at the next key.
+    bool Read(std::string& out, Stamp& stamp) const {
+        HANDLE f = Open(GENERIC_READ);
         if (f == INVALID_HANDLE_VALUE) return false;
-        bool ok = true;
+        bool ok = StampOf(f, stamp) && stamp.size <= kMaxSize;
         out.clear();
         char buf[4096];
-        for (;;) {
+        while (ok) {
             DWORD n = 0;
             if (!::ReadFile(f, buf, sizeof buf, &n, nullptr)) { ok = false; break; }
             if (n == 0) break;
@@ -306,7 +353,7 @@ private:
 
     fs::path path_;
     bool exists_ = false;
-    uint64_t time_ = 0, size_ = 0;
+    Stamp stamp_;
     Settings values_;
     uint64_t generation_ = 0;
 };
@@ -492,7 +539,8 @@ public:
                 }
                 Session& s = Get(session_id);
                 if (name == "set-context") {
-                    s.context = shunti::from_utf8(text);
+                    // front ends send at most 256 code points; keep the end of a longer one (as mozc-emacs-standalone does)
+                    s.context = LastCodePoints(shunti::from_utf8(text), kMaxContextChars);
                     output = "()";
                 } else {
                     s.context.clear();  // only the next SendKey takes a context
@@ -588,14 +636,15 @@ private:
         const bool composing = c.composing();
         if (k.kind == KeyInput::Kind::Special) {
             const std::string& n = k.name;
-            if (n == "on" || n == "off" || n == "hankaku" || n == "zenkaku" || n == "kanji" || n == "kana" || n == "hiragana")
+            if (n == "on" || n == "off" || n == "hankaku" || n == "zenkaku" || n == "kanji" || n == "eisu" || n == "kana" || n == "hiragana")
                 Forget(c);
             if (n == "on" || ((n == "kana" || n == "hiragana") && !s.on)) {
                 s.on = true;
                 r.consumed = true;
                 return r;
             }
-            if (n == "off" || n == "hankaku" || n == "zenkaku" || n == "kanji") {
+            // eisu (英数) toggles too: Mozc switches to half-width alphanumeric with it, which this helper has as direct
+            if (n == "off" || n == "hankaku" || n == "zenkaku" || n == "kanji" || n == "eisu") {
                 if (n == "off" || s.on) {
                     if (composing) c.finish();  // Mozc commits what is shown when it is turned off
                     r.result = c.take_commit();

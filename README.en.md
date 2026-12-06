@@ -114,7 +114,7 @@ Give the folder of `mozc.el` and the path of `shunti_emacs_helper.exe` (`~/.emac
 ### Settings (settings.json)
 
 The helper reads `settings.json` in `--profile_dir` (by default
-`%APPDATA%\shunti-emacs-standalone\settings.json`). Without the file it uses the defaults. Keys and
+`%APPDATA%\shunti-emacs-standalone\settings.json`). Without the file, or with an empty one, it uses the defaults. Keys and
 values are those of shunti IME's `settings.json`; the helper reads only the keys below (the greeting's
 `settings` lists them). A key that is missing or has a value of another type keeps its default, and a
 number out of range is brought into it.
