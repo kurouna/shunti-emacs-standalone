@@ -274,7 +274,7 @@ bool CtrlToKey(char16_t c, shunti::KeyEvent& ev) {
 struct Session {
     shunti::Composer composer;
     bool on = true;           // hiragana (true) or direct
-    u16 context;              // set-context: the text left of the cursor (used once, when a composition starts)
+    u16 context;              // set-context: the text left of the cursor (for the next SendKey only, if it starts a composition)
     u16 drop_on_cancel;       // an undo's original text: Mozc drops it on cancel, the Composer commits it
     Session(Engine& e) : composer(&e.conv, e.learning.get(), e.dict.get()) {
         composer.set_style_log(e.style.get());
@@ -329,6 +329,9 @@ public:
                 Session& s = Get(session_id);
                 Reply r = SendKey(s, ParseKeys(tokens, 4, tokens.size() - 1));
                 output = Output(s, r);
+                // set-context is for this key only: a key that started no composition (a cursor move,
+                // an idle Space) must not leave it for a later one.
+                s.context.clear();
             } else if (func == "SendCommand") {
                 if (tokens.size() != 6 && tokens.size() != 7) ErrorExit(kErrWrongNumberOfArguments, "Wrong number of arguments");
                 if (!ParseU32(tokens[3], session_id)) ErrorExit(kErrWrongTypeArgument, "Session ID is not an integer");
@@ -347,6 +350,7 @@ public:
                     s.context = shunti::from_utf8(text);
                     output = "()";
                 } else {
+                    s.context.clear();  // only the next SendKey takes a context
                     Reply r = name == "undo" ? Undo(s) : ConvertReverse(s, shunti::from_utf8(text));
                     output = Output(s, r);
                 }

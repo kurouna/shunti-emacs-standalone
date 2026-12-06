@@ -276,6 +276,26 @@ class UndoReconvertTest(Base):
         out = self.h.key('space')
         self.assertEqual(preedit_text(out), '医者に行く')
 
+    def convert_kisya(self, before=()):
+        """Runs the given requests, types きしゃ, converts it, cancels and returns the conversion."""
+        for b in before:
+            b()
+        self.h.type('kisya')
+        text = preedit_text(self.h.key('space'))
+        for _ in range(3):
+            if not self.h.key('escape').get('preedit'):
+                break
+        return text
+
+    def test_context_applies_to_the_next_key_only(self):
+        train = lambda: self.h.command('set-context', '蒸気機関車の')  # noqa: E731
+        plain = self.convert_kisya()
+        # Right before the key that starts the composition, the context changes the conversion
+        self.assertNotEqual(plain, self.convert_kisya([train]))
+        # A key that starts no composition, or another command, takes the context away
+        for between in (lambda: self.h.key('left'), lambda: self.h.key('escape'), lambda: self.h.command('undo')):
+            self.assertEqual(plain, self.convert_kisya([train, between]))
+
 
 class LearningTest(unittest.TestCase):
     def test_a_picked_candidate_survives_a_restart(self):
