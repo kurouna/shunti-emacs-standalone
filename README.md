@@ -71,8 +71,7 @@ AVX2 があればそれを使い、無ければ使わずに動きます（実行
 .\build.ps1 -WorkDir D:\work\shunti -OutDir D:\emacs\shunti -Model XS6
 ```
 
-`-Model` は `S9`（既定）・`M5`・`XS6`・`PureXS2` です。S9 以外を使うには、そのモデルの SHA-256 と
-サイズを `upstream.json` に足してください。
+`-Model` は `S9`（既定）・`M5`・`XS6`・`PureXS2` です。どれも `upstream.json` で SHA-256 を固定しています。
 
 ## Emacs で使う
 
@@ -158,7 +157,9 @@ profile（`%APPDATA%\shunti-emacs-standalone`）に触れていないことも�
 - **追加のコマンド**：`SendCommand` は Mozc 版と同じ `convert-reverse`（再変換）と `undo`（確定の
   取り消し）に加えて、`set-context "文字列"`（カーソルの前の文を渡し、次の変換の手がかりにする）を
   受け付けます。`mozc.el` はどれも使いませんが、エディタ側から呼べます（挨拶の `send-command` に
-  一覧があります）。再変換できるのは、この helper が最近確定した文字列と、かなの文字列です
+  一覧があります）。再変換できるのは、この helper が最近確定した文字列と、かなの文字列です。
+  `set-context` は直後の `SendKey` にだけ効き、そのキーで読みを打ち始めたときに使います。渡した文は、
+  確定した文と同じく学習の記録（`--profile_dir`）に残ります
 - **同じ `--profile_dir` を複数の helper で同時に使う場合**：学習は helper ごとにファイルへ丸ごと
   書くので、互いに上書きすることがあります。変換はどの Emacs でもできます
 - **辞書**：システム辞書は配布元のものです。足せるのはユーザー辞書（`userdict.json`）だけです

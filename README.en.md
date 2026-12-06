@@ -72,8 +72,7 @@ AVX2 is used when the CPU has it and skipped when it does not (chosen at run tim
 .\build.ps1 -WorkDir D:\work\shunti -OutDir D:\emacs\shunti -Model XS6
 ```
 
-`-Model` is `S9` (default), `M5`, `XS6` or `PureXS2`. For a model other than S9, add its SHA-256 and
-size to `upstream.json`.
+`-Model` is `S9` (default), `M5`, `XS6` or `PureXS2`. All four are pinned by SHA-256 in `upstream.json`.
 
 ## Use from Emacs
 
@@ -157,7 +156,9 @@ Working from Emacs' stock `mozc.el` comes first. Anything added to the helper ke
 - **Extra command**: besides `convert-reverse` (reconvert) and `undo` (take a commit back), as in the
   Mozc build, `SendCommand` accepts `set-context "TEXT"` (the text before the cursor, a hint for the
   next conversion). `mozc.el` uses none of them, but an editor can (the greeting's `send-command`
-  lists them). Reconversion works on text this helper committed recently and on kana
+  lists them). Reconversion works on text this helper committed recently and on kana.
+  `set-context` applies to the next `SendKey` only, when that key starts a reading. The text goes into
+  the learning records (`--profile_dir`) like committed text
 - **Several helpers on one `--profile_dir` at once**: each helper writes the learning files whole, so
   they can overwrite each other. Conversion works in every Emacs
 - **Dictionary**: the system dictionary is the publisher's. Only the user dictionary (`userdict.json`) can be added to
