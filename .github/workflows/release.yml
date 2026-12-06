@@ -39,12 +39,17 @@ jobs:
             ${{ runner.temp }}\shunti-build\assets
           key: shunti-downloads-${{ hashFiles('upstream.json') }}
 
+      # The greeting's version: the tag without the v (v0.2.1 -> 0.2.1), or dev-<commit>
       - name: Build
-        run: .\build.ps1 -WorkDir (Join-Path $env:RUNNER_TEMP 'shunti-build') -OutDir dist
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME -replace '^v', '' } else { 'dev-' + $env:GITHUB_SHA.Substring(0, 7) }
+          "HELPER_VERSION=$version" >> $env:GITHUB_ENV
+          .\build.ps1 -WorkDir (Join-Path $env:RUNNER_TEMP 'shunti-build') -OutDir dist -Version $version
 
       - name: Test
         env:
           PYTHONUTF8: '1'
+          SHUNTI_EXPECT_VERSION: ${{ env.HELPER_VERSION }}
         run: python -I tests\test_protocol.py dist\shunti_emacs_helper.exe
 
       # Stock mozc.el must keep working with the helper (README: Compatibility with mozc.el).

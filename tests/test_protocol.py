@@ -71,6 +71,9 @@ class GreetingTest(unittest.TestCase):
             self.assertEqual(g['send-command'], ['convert-reverse', 'undo', 'set-context'])
             self.assertEqual(g['engine'], 'shunti')
             self.assertTrue(g['model'])
+            # CI builds with -Version and checks the greeting says it (the tag without the v)
+            if os.environ.get('SHUNTI_EXPECT_VERSION'):
+                self.assertEqual(g['version'], os.environ['SHUNTI_EXPECT_VERSION'])
         finally:
             h.close()
 

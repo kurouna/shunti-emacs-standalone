@@ -1,6 +1,6 @@
 # Builds shunti_emacs_helper.exe and stages it with the dictionary, the model and the licenses.
 #
-#   .\build.ps1 [-WorkDir <dir>] [-OutDir <dir>] [-Model S9|XS6|M5|PureXS2]
+#   .\build.ps1 [-WorkDir <dir>] [-OutDir <dir>] [-Model S9|XS6|M5|PureXS2] [-Version <x.y.z>]
 #
 # - Upstream sources (desktop/core at the pinned commit) and the shuntelligence Open release assets are
 #   downloaded into -WorkDir and checked against the SHA-256 in upstream.json. Files already there with
@@ -12,7 +12,9 @@
 param(
     [string]$WorkDir = (Join-Path $env:TEMP 'shunti-build'),
     [string]$OutDir = (Join-Path $PSScriptRoot 'dist'),
-    [ValidateSet('S9', 'XS6', 'M5', 'PureXS2')][string]$Model = 'S9'
+    [ValidateSet('S9', 'XS6', 'M5', 'PureXS2')][string]$Model = 'S9',
+    # The greeting's version (CI passes the tag without the v; a local build says dev)
+    [ValidatePattern('^[0-9A-Za-z.-]+$')][string]$Version = 'dev'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -96,6 +98,7 @@ $sources = @(Get-ChildItem $core -Filter *.cpp | ForEach-Object FullName) +
     @(Get-ChildItem $engine -Filter *.cpp | Where-Object { $_.Name -eq 'engine.cpp' -or $_.Name -like 'glide*.cpp' } | ForEach-Object FullName) +
     @(Get-ChildItem (Join-Path $PSScriptRoot 'src') -Filter *.cc | ForEach-Object FullName)
 $common = '/nologo /O2 /MT /EHsc /std:c++17 /utf-8 /W3 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /DWIN32_LEAN_AND_MEAN'
+$define = '/DSHUNTI_EMACS_VERSION=\"' + $Version + '\"'
 $exe = Join-Path $obj 'shunti_emacs_helper.exe'
 $bat = Join-Path $obj 'build.bat'
 $lines = @(
@@ -104,7 +107,7 @@ $lines = @(
     "call `"$vcvars`" >nul || exit /b 1",
     "cd /d `"$obj`"",
     "cl $common /arch:AVX2 /c `"$(Join-Path $engine 'engine_avx2.cpp')`" /Foengine_avx2.obj || exit /b 1",
-    ("cl $common /I`"$engine`" /I`"$core`" " + (($sources | ForEach-Object { "`"$_`"" }) -join ' ') +
+    ("cl $common $define /I`"$engine`" /I`"$core`" " + (($sources | ForEach-Object { "`"$_`"" }) -join ' ') +
         " engine_avx2.obj /Fe`"$exe`" /link shell32.lib advapi32.lib ole32.lib user32.lib || exit /b 1")
 )
 Set-Content -Encoding ascii -LiteralPath $bat -Value $lines
@@ -136,4 +139,4 @@ foreach ($doc in 'README.md', 'README.en.md') {
     $p = Join-Path $PSScriptRoot $doc
     if (Test-Path $p) { Copy-Item -Force $p $OutDir }
 }
-Write-Host "built $exeOut (model $Model)"
+Write-Host "built $exeOut (model $Model, version $Version)"

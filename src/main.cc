@@ -42,7 +42,7 @@
 #include "text.h"
 
 #ifndef SHUNTI_EMACS_VERSION
-#define SHUNTI_EMACS_VERSION "0.1.0"
+#define SHUNTI_EMACS_VERSION "dev"  // build.ps1 -Version sets it
 #endif
 
 namespace fs = std::filesystem;
